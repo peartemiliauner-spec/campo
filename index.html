@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Don Antonio - Gestión de Campo</title>
+<meta name="claude:search" content="App móvil para administrar un campo con nogales pecán: gastos, inversión recuperable, impuestos, arrendamiento y cuentas entre tres familiares. Carga rápida, saldos, comprobantes, exportación a Excel y copias de seguridad. Similar a Splitwise para campos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f5d3a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Don Antonio"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--bg:#f6f0e1;--card:#fffaf0;--ink:#2b2a22;--mute:#625b49;--g:#2f5d3a;--g2:#e3ecd9;--earth:#8b5e3c;--red:#b3392b;--line:#e4dac2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1b1d17;--card:#262920;--ink:#efe9d8;--mute:#c2baa5;--g:#7fb48a;--g2:#2f3a2c;--earth:#d4a373;--red:#f08070;--line:#3a3d30;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1b1d17;--card:#262920;--ink:#efe9d8;--mute:#c2baa5;--g:#7fb48a;--g2:#2f3a2c;--earth:#d4a373;--red:#f08070;--line:#3a3d30;color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 5px rgba(60,40,10,.09)}
+.inp{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 10px;font-size:14px}
+.lb{display:block;font-size:11px;font-weight:600;color:var(--mute);margin-bottom:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--g);color:var(--card);border-radius:12px;padding:11px 14px;font-weight:600;font-size:14px}
+.btn.alt{background:var(--g2);color:var(--g)}
+.nv{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--mute);padding:4px 0}
+.nv.on{color:var(--g);font-weight:700}.nv svg{width:20px;height:20px}
+.fab{display:flex;flex-direction:column;align-items:center;justify-content:center;width:58px;height:58px;margin:-26px auto 0;border-radius:50%;background:var(--g);color:var(--card);font-size:10px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.bd{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.amt{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:400px){.card{padding:14px!important;border-radius:14px}.inp{font-size:16px}}
+</style></head>
+<body>
+<div class="max-w-md mx-auto px-3 pt-3 pb-28">
+<header class="flex items-center gap-2 mb-3"><div class="text-2xl">🌰</div><div><div class="font-bold leading-tight" style="color:var(--g)">Don Antonio</div><div class="text-xs" style="color:var(--mute)">Gestión de Campo · Gualeguay, E. Ríos</div></div></header>
+<main id="view"><p class="text-sm" style="color:var(--mute)">Cargando…</p></main></div>
+<nav class="fixed bottom-0 inset-x-0 z-30" style="background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)"><div class="max-w-md mx-auto grid grid-cols-6 items-end px-1 pt-1 pb-1">
+<button class="nv" data-t="home" onclick="go('home')"><i data-lucide="home"></i><span>Inicio</span></button>
+<button class="nv" data-t="movs" onclick="go('movs')"><i data-lucide="list"></i><span>Movim.</span></button>
+<button class="fab" onclick="newMov()" aria-label="Nuevo movimiento"><i data-lucide="plus"></i>Nuevo</button>
+<button class="nv" data-t="imp" onclick="go('imp')"><i data-lucide="receipt"></i><span>Impuestos</span></button>
+<button class="nv" data-t="arr" onclick="go('arr')"><i data-lucide="wheat"></i><span>Arriendo</span></button>
+<button class="nv" data-t="datos" onclick="go('datos')"><i data-lucide="database"></i><span>Datos</span></button>
+</div></nav>
+<div id="modal" class="fixed inset-0 z-40 hidden items-end" style="background:rgba(0,0,0,.5)"><div id="sheet" class="w-full max-w-md mx-auto p-4 overflow-y-auto" style="background:var(--card);border-radius:20px 20px 0 0;max-height:92vh"></div></div>
+<div id="toast" class="fixed left-1/2 z-50 hidden px-4 py-2 rounded-xl text-sm font-semibold text-white" style="top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);max-width:90%"></div>
+<script>
+const $=s=>document.querySelector(s);
+const ID=['P','M','D'],NM={P:'Patricia',M:'Marisol',D:'Daniel'};
+const ACT={pecan:'Producción Pecanes [Recuperable]',mant:'Mantenimiento e Impuestos [No recuperable]',arr:'Arrendamiento'};
+const ACS={pecan:'Pecanes',mant:'Mant. e Impuestos',arr:'Arrendamiento'};
+const CATS=['Plantas y Vivero','Riego e Infraestructura','Insumos y Control Plagas','Labranza y Maquinaria','Agrónomo y Viáticos','Impuestos ATER','Luz e Internet','Arrendamiento','Otros'];
+const MEDIOS=['Transferencia','Prex','MercadoPago','Efectivo'];
+const fmt=n=>'$'+Number(n||0).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:2,useGrouping:'always'});
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fd=s=>s?s.split('-').reverse().join('/'):'';
+const srt=a=>[...a].sort((x,y)=>y.fecha.localeCompare(x.fecha)||(y.ts||0)-(x.ts||0));
+const def=()=>({movs:[],imp:[],arr:{arrendatario:'Albornoz',lote:'Fondo',ha:25,fijo:500000,kgha:5,precio:''},cats:[...CATS]});
+let S=def(),tab='home',F={q:'',tipo:'',act:'',cat:'',quien:'',estado:''},draft={},chart=null,_cb=null;
+
+/* Persistencia: IndexedDB con fallback a localStorage */
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('donantonio',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function load(){try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get('state');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){try{return JSON.parse(localStorage.getItem('da_state'))}catch(e2){return null}}}
+async function save(){try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(S,'state');t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){try{localStorage.setItem('da_state',JSON.stringify(S))}catch(e2){toast('No se pudo guardar en este navegador',1)}}}
+
+/* Cálculos */
+function split(imp,m){let p;if(m.division==='uno'){p={P:0,M:0,D:0};p[m.uno||'P']=100}else if(m.division==='pers')p=m.pct;else p={P:100/3,M:100/3,D:100/3};
+const a={P:r2(imp*p.P/100),M:r2(imp*p.M/100)};a.D=r2(imp-a.P-a.M);return a}
+function saldos(){const o={};ID.forEach(k=>o[k]={pago:0,corr:0,rec:0,env:0,ing:0,cobr:0});
+S.movs.forEach(m=>{const i=Number(m.importe);if(m.tipo==='reintegro'){o[m.quien].env+=i;o[m.para].rec+=i;return}
+if(m.estado==='Pendiente')return;const s=split(i,m);
+if(m.tipo==='gasto'){o[m.quien].pago+=i;ID.forEach(k=>o[k].corr+=s[k])}else{o[m.quien].cobr+=i;ID.forEach(k=>o[k].ing+=s[k])}});
+ID.forEach(k=>{const x=o[k];x.saldo=r2(x.pago-x.corr-x.rec+x.env+x.ing-x.cobr);x.aj=r2(x.env-x.rec+x.ing-x.cobr);x.pago=r2(x.pago);x.corr=r2(x.corr)});return o}
+
+/* UI base */
+function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.background=bad?'#b3392b':'#2f5d3a';e.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hidden'),3200)}
+function openModal(h){$('#sheet').innerHTML=h;$('#modal').classList.remove('hidden');$('#modal').classList.add('flex');lucide.createIcons()}
+function closeM(){$('#modal').classList.add('hidden');$('#modal').classList.remove('flex')}
+function ask(msg,fn){_cb=fn;openModal(`<p class="font-semibold mb-4">${msg}</p><div class="grid grid-cols-2 gap-2"><button class="btn alt" onclick="closeM()">Cancelar</button><button class="btn" onclick="closeM();_cb&&_cb()">Aceptar</button></div>`)}
+function go(t){tab=t;render();scrollTo(0,0)}
+function render(){$('#view').innerHTML={home,movs:movsPage,imp:impPage,arr:arrPage,datos:datosPage}[tab]();
+document.querySelectorAll('.nv').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+if(tab==='home')drawChart();if(tab==='movs')renderList();lucide.createIcons()}
+const H=t=>`<h1 class="font-bold text-lg mb-2" style="color:var(--g)">${t}</h1>`;
+
+function row(m,act){const ic=m.tipo==='gasto'?'arrow-up-right':m.tipo==='ingreso'?'arrow-down-left':'repeat';
+const c=m.tipo==='gasto'?'var(--red)':m.tipo==='ingreso'?'var(--g)':'var(--earth)',sg=m.tipo==='gasto'?'-':m.tipo==='ingreso'?'+':'';
+const sub=m.tipo==='reintegro'?`${NM[m.quien]} → ${NM[m.para]}`:`${ACS[m.actividad]||''} · ${esc(m.categoria)} · ${NM[m.quien]||'-'}`;
+return `<div class="card p-3 mb-2"><div class="flex gap-2 items-start"><i data-lucide="${ic}" class="w-5 h-5 mt-0.5 shrink-0" style="color:${c}"></i><div class="flex-1 min-w-0"><div class="font-semibold text-sm truncate">${esc(m.concepto)}</div><div class="text-xs" style="color:var(--mute)">${fd(m.fecha)} · ${sub}${m.estado==='Pendiente'?' · <b style="color:var(--red)">Pendiente</b>':''}</div></div><div class="text-right shrink-0"><div class="font-bold text-sm amt" style="color:${c}">${sg}${fmt(m.importe)}</div>${m.adj?`<button onclick="viewAdj('${m.id}')" aria-label="Ver comprobante"><i data-lucide="paperclip" class="w-4 h-4"></i></button>`:''}</div></div>${act?`<div class="flex gap-5 justify-end mt-1 text-xs font-semibold"><button style="color:var(--g)" onclick="editMov('${m.id}')">Editar</button><button style="color:var(--red)" onclick="delMov('${m.id}')">Eliminar</button></div>`:''}</div>`}
+
+/* Inicio */
+function impEst(x){return x.estado==='Pagado'?'Pagado':x.venc<today()?'Vencido':'Pendiente'}
+function home(){const sd=saldos(),sum=f=>r2(S.movs.filter(f).reduce((a,m)=>a+Number(m.importe),0));
+const inv=sum(m=>m.tipo==='gasto'&&m.actividad==='pecan'),fix=sum(m=>m.tipo==='gasto'&&m.actividad==='mant'),ing=sum(m=>m.tipo==='ingreso'),bal=r2(ing-inv-fix);
+const k=(t,v,ic,c)=>`<div class="card p-3"><div class="flex items-center gap-1.5 text-xs" style="color:var(--mute)"><i data-lucide="${ic}" class="w-4 h-4"></i>${t}</div><div class="font-bold mt-1 amt" style="color:${c};font-size:clamp(15px,5.2vw,19px)">${fmt(v)}</div></div>`;
+const lim=new Date(Date.now()+15*864e5).toISOString().slice(0,10);
+const al=S.imp.filter(x=>x.estado!=='Pagado'&&x.venc<=lim).sort((a,b)=>a.venc.localeCompare(b.venc));
+return `<div class="grid grid-cols-2 gap-2 mb-3">${k('Inversión (Pecanes)',inv,'sprout','var(--g)')}${k('Gastos fijos / Impuestos',fix,'receipt','var(--earth)')}${k('Ingresos (Arrendamiento)',ing,'hand-coins','var(--g)')}${k('Balance neto',bal,'scale',bal<0?'var(--red)':'var(--g)')}</div>
+<div class="card p-3 mb-3"><div class="font-bold mb-1">Cuentas claras</div>${ID.map(i=>{const s=sd[i],p=s.saldo>.004,n=s.saldo<-.004;return `<div class="py-2" style="border-top:1px solid var(--line)"><div class="flex justify-between items-center gap-2 flex-wrap"><b>${NM[i]}</b><span class="bd" style="background:${p?'var(--g2)':n?'#f6d9d3':'var(--bg)'};color:${n?'#b3392b':'var(--g)'}">${p?'A favor':n?'Debe reintegrar':'Al día'} ${fmt(Math.abs(s.saldo))}</span></div><div class="text-xs mt-0.5" style="color:var(--mute)">Aportó ${fmt(s.pago)} · Le correspondía ${fmt(s.corr)} · Reintegros e ingresos ${s.aj>=0?'+':'-'}${fmt(Math.abs(s.aj))}</div></div>`}).join('')}</div>
+${al.length?`<div class="card p-3 mb-3" style="border-color:var(--red)"><div class="font-bold mb-1 flex gap-1.5 items-center" style="color:var(--red)"><i data-lucide="bell-ring" class="w-4 h-4"></i>Vencimientos</div>${al.map(x=>`<div class="flex justify-between text-sm py-0.5"><span>${esc(x.tipo)} ${esc(x.periodo)}</span><b style="color:${impEst(x)==='Vencido'?'var(--red)':'var(--earth)'}">${impEst(x)} · ${fd(x.venc)}</b></div>`).join('')}</div>`:''}
+<div class="card p-3 mb-3"><div class="font-bold mb-1">Últimos 6 meses</div><div style="height:190px"><canvas id="ch"></canvas></div></div>
+<div class="font-bold mb-2">Últimos movimientos</div>${S.movs.length?srt(S.movs).slice(0,5).map(m=>row(m)).join(''):'<div class="card p-4 text-sm text-center" style="color:var(--mute)">Todavía no hay movimientos. Tocá «Nuevo» o cargá los datos de ejemplo en la pestaña Datos.</div>'}`}
+function drawChart(){const c=$('#ch');if(!c||!window.Chart)return;const ms=[],d=new Date();for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}
+const by=f=>ms.map(k=>r2(S.movs.filter(m=>m.fecha.slice(0,7)===k&&f(m)).reduce((a,m)=>a+Number(m.importe),0)));
+const MN=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+Chart.defaults.color=getComputedStyle(document.documentElement).getPropertyValue('--mute').trim()||'#7a7260';
+if(chart)chart.destroy();
+chart=new Chart(c,{type:'bar',data:{labels:ms.map(k=>MN[+k.slice(5)-1]),datasets:[{label:'Inversión',data:by(m=>m.tipo==='gasto'&&m.actividad==='pecan'),backgroundColor:'#2f5d3a'},{label:'Fijos',data:by(m=>m.tipo==='gasto'&&m.actividad==='mant'),backgroundColor:'#c08a4b'},{label:'Ingresos',data:by(m=>m.tipo==='ingreso'),backgroundColor:'#8fbf86'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{font:{size:10},callback:v=>v>=1e6?(v/1e6)+'M':v>=1e3?(v/1e3)+'k':v}},x:{ticks:{font:{size:10}}}}}})}
+
+/* Movimientos */
+function movsPage(){const o=(a,v)=>a.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('');
+const sl=(key,ph,opts)=>`<select class="inp" style="width:auto;flex:1 1 45%" onchange="F.${key}=this.value;renderList()"><option value="">${ph}</option>${o(opts,F[key])}</select>`;
+return H('Movimientos y comprobantes')+`<input class="inp mb-2" placeholder="Buscar por texto…" value="${esc(F.q)}" oninput="F.q=this.value;renderList()"><div class="flex flex-wrap gap-2 mb-3">${sl('tipo','Tipo',[['gasto','Gasto'],['ingreso','Ingreso'],['reintegro','Reintegro']])}${sl('act','Actividad',Object.entries(ACS))}${sl('cat','Categoría',S.cats.map(c=>[c,c]))}${sl('quien','Integrante',ID.map(i=>[i,NM[i]]))}${sl('estado','Estado',[['Pagado','Pagado'],['Pendiente','Pendiente']])}</div><div id="list"></div>`}
+function renderList(){const q=norm(F.q);const L=srt(S.movs).filter(m=>(!F.tipo||m.tipo===F.tipo)&&(!F.act||m.actividad===F.act)&&(!F.cat||m.categoria===F.cat)&&(!F.quien||m.quien===F.quien||m.para===F.quien)&&(!F.estado||m.estado===F.estado)&&(!q||norm([m.concepto,m.proveedor,m.obs,m.categoria].join(' ')).includes(q)));
+$('#list').innerHTML=L.length?`<div class="text-xs mb-2" style="color:var(--mute)">${L.length} movimiento(s)</div>`+L.map(m=>row(m,1)).join(''):'<div class="card p-4 text-sm text-center" style="color:var(--mute)">Sin resultados.</div>';lucide.createIcons()}
+function viewAdj(id){const m=S.movs.find(x=>x.id===id);if(!m||!m.adj)return;const a=m.adj,img=a.type.startsWith('image/');
+openModal(`<div class="flex justify-between items-center mb-2"><b class="text-sm truncate">${esc(a.name)}</b><button onclick="closeM()" aria-label="Cerrar"><i data-lucide="x"></i></button></div>${img?`<img src="${a.data}" class="w-full rounded-lg" alt="Comprobante">`:`<iframe src="${a.data}" class="w-full rounded-lg" style="height:55vh;border:1px solid var(--line)"></iframe>`}<a class="btn mt-3" href="${a.data}" download="${esc(a.name)}"><i data-lucide="download" class="w-4 h-4"></i>Descargar</a>`)}
+function delMov(id){ask('¿Eliminar este movimiento?',()=>{S.imp.forEach(x=>{if(x.movId===id){x.estado='Pendiente';x.quien='';delete x.movId}});S.movs=S.movs.filter(m=>m.id!==id);save();render();toast('Movimiento eliminado')})}
+
+/* Carga rápida */
+function newMov(o){draft=Object.assign({tipo:'gasto',fecha:today(),importe:'',concepto:'',actividad:'pecan',categoria:'Plantas y Vivero',quien:'',para:'',division:'iguales',uno:'P',pct:{P:33.33,M:33.33,D:33.34},proveedor:'',medio:'Transferencia',estado:'Pagado',obs:'',adj:null},o||{});drawForm()}
+function editMov(id){const m=S.movs.find(x=>x.id===id);draft={pct:{P:33.33,M:33.33,D:33.34},uno:'P',...JSON.parse(JSON.stringify(m))};drawForm()}
+function drawForm(){openModal(formHtml())}
+function setTipo(t){readForm();draft.tipo=t;if(t==='ingreso'&&!draft.id&&draft.actividad==='pecan'){draft.actividad='arr';draft.categoria='Arrendamiento'}drawForm()}
+function formHtml(){const d=draft,t=d.tipo,mem=[['P','Patricia'],['M','Marisol'],['D','Daniel']],memE=[['','Elegir…'],...mem];
+const sel=(id,o,v,oc)=>`<select id="${id}" class="inp"${oc?` onchange="${oc}"`:''}>${o.map(([k,l])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const L=(l,h)=>`<div class="mb-2"><label class="lb">${l}</label>${h}</div>`;
+let h=`<div class="flex justify-between items-center mb-3"><h2 class="font-bold text-lg">${d.id?'Editar':'Nuevo'} movimiento</h2><button onclick="closeM()" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+<div class="grid grid-cols-3 gap-1 p-1 rounded-xl mb-3" style="background:var(--g2)">${[['gasto','Gasto'],['ingreso','Ingreso'],['reintegro','Reintegro Familiar']].map(([k,l])=>`<button onclick="setTipo('${k}')" class="py-2 rounded-lg text-xs font-semibold" style="${t===k?'background:var(--g);color:var(--card)':'color:var(--g)'}">${l}</button>`).join('')}</div>
+<div class="grid grid-cols-2 gap-2">${L('Fecha',`<input id="f_fecha" type="date" class="inp" value="${d.fecha}">`)}${L('Importe ($)',`<input id="f_importe" type="number" inputmode="decimal" step="0.01" min="0" class="inp" value="${d.importe}">`)}</div>`+L('Concepto',`<input id="f_concepto" class="inp" placeholder="Ej. Viático Rodrigo riego" value="${esc(d.concepto)}">`);
+if(t==='reintegro')h+=`<div class="grid grid-cols-2 gap-2">${L('Quién transfiere',sel('f_quien',memE,d.quien))}${L('Quién recibe',sel('f_para',memE,d.para))}</div>`;
+else{h+=L('Actividad',sel('f_actividad',Object.entries(ACT),d.actividad))+L('Categoría (editable)',`<input id="f_categoria" list="catl" class="inp" value="${esc(d.categoria)}"><datalist id="catl">${S.cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`)+L(t==='gasto'?'Quién pagó':'Quién recibió',sel('f_quien',memE,d.quien))+L('División',sel('f_division',[['iguales','3 partes iguales (33,33% c/u)'],['pers','Personalizado'],['uno','100% a un integrante']],d.division,'readForm();drawForm()'));
+if(d.division==='pers')h+=`<div class="grid grid-cols-3 gap-2">${ID.map(i=>L(NM[i]+' %',`<input id="f_p${i}" type="number" step="0.01" class="inp" value="${d.pct[i]}">`)).join('')}</div>`;
+if(d.division==='uno')h+=L('Le corresponde a',sel('f_uno',mem,d.uno))}
+h+=L('Comprobante (foto JPG/PNG o PDF)',`<input type="file" accept="image/*,application/pdf" onchange="pickFile(this)" class="text-xs w-full">${d.adj?`<div class="text-xs mt-1">📎 ${esc(d.adj.name)} <button class="underline" onclick="draft.adj=null;readForm();drawForm()">quitar</button></div>`:''}`);
+h+=`<details class="mb-3"${d.proveedor||d.obs||d.estado==='Pendiente'?' open':''}><summary class="text-sm font-semibold cursor-pointer" style="color:var(--g)">Más detalles</summary><div class="mt-2">`+(t==='reintegro'?'':L('Proveedor',`<input id="f_proveedor" class="inp" value="${esc(d.proveedor)}">`))+L('Medio de pago',sel('f_medio',MEDIOS.map(x=>[x,x]),d.medio))+(t==='reintegro'?'':L('Estado',sel('f_estado',[['Pagado','Pagado'],['Pendiente','Pendiente']],d.estado)))+L('Observaciones',`<textarea id="f_obs" rows="2" class="inp">${esc(d.obs)}</textarea>`)+`</div></details><button class="btn w-full" onclick="saveMov()"><i data-lucide="check" class="w-4 h-4"></i>Guardar</button>`;return h}
+function readForm(){['fecha','importe','concepto','actividad','categoria','quien','para','division','uno','proveedor','medio','estado','obs'].forEach(k=>{const e=document.getElementById('f_'+k);if(e)draft[k]=e.value});
+if($('#f_pP'))draft.pct={P:parseFloat($('#f_pP').value)||0,M:parseFloat($('#f_pM').value)||0,D:parseFloat($('#f_pD').value)||0}}
+function pickFile(inp){const f=inp.files[0];if(!f)return;if(!/^image\/|application\/pdf/.test(f.type)){toast('Solo imágenes o PDF',1);return}const r=new FileReader();r.onload=()=>{readForm();draft.adj={name:f.name,type:f.type,data:r.result};drawForm()};r.readAsDataURL(f)}
+function saveMov(){readForm();const d=draft,i=r2(parseFloat(d.importe)),er=m=>toast(m,1);
+if(!d.fecha)return er('Falta la fecha');if(!String(d.concepto).trim())return er('Falta el concepto');if(!(i>0))return er('Importe inválido');if(!d.quien)return er('Elegí quién corresponde');
+if(d.tipo==='reintegro'){if(!d.para)return er('Elegí quién recibe');if(d.para===d.quien)return er('Quien transfiere y quien recibe deben ser distintos')}
+else if(d.division==='pers'){const s=r2(d.pct.P+d.pct.M+d.pct.D);if(Math.abs(s-100)>.001)return er('Los porcentajes suman '+s+'% y deben sumar 100%')}
+const m={...d,importe:i,id:d.id||uid(),ts:d.ts||Date.now()};
+if(m.tipo==='reintegro'){m.actividad='';m.categoria='Reintegro';m.division='iguales';m.estado='Pagado'}else{const c=String(m.categoria||'').trim()||'Otros';m.categoria=c;if(!S.cats.includes(c))S.cats.push(c)}
+if(d.impId){const x=S.imp.find(z=>z.id===d.impId);if(x){x.estado='Pagado';x.quien=m.quien;x.movId=m.id;x.importe=i}}delete m.impId;
+const ix=S.movs.findIndex(z=>z.id===m.id);if(ix>=0)S.movs[ix]=m;else S.movs.push(m);
+save();closeM();render();toast(ix>=0?'Movimiento editado':'Movimiento guardado')}
+
+/* Impuestos */
+function impPage(){const L=[...S.imp].sort((a,b)=>a.venc.localeCompare(b.venc));
+return H('Impuestos y servicios')+`<button class="btn alt w-full mb-3" onclick="impForm()"><i data-lucide="plus" class="w-4 h-4"></i>Agregar vencimiento</button>`+(L.length?L.map(x=>{const e=impEst(x),c=e==='Pagado'?'var(--g)':e==='Vencido'?'var(--red)':'var(--earth)';
+return `<div class="card p-3 mb-2"><div class="flex justify-between items-start"><div><div class="font-semibold">${esc(x.tipo)} <span class="font-normal text-sm">· ${esc(x.periodo)}</span></div><div class="text-xs" style="color:var(--mute)">Vence ${fd(x.venc)}${x.estado==='Pagado'&&x.quien?' · Pagó '+NM[x.quien]:''}</div></div><div class="text-right"><div class="font-bold amt">${x.importe?fmt(x.importe):'-'}</div><span class="bd" style="background:var(--bg);color:${c};border:1px solid ${c}">${e}</span></div></div><div class="flex gap-2 mt-2">${x.estado!=='Pagado'?`<button class="btn flex-1" style="padding:8px" onclick="payImp('${x.id}')"><i data-lucide="check-circle" class="w-4 h-4"></i>Marcar como Pagado</button>`:''}<button class="btn alt" style="padding:8px" onclick="impForm('${x.id}')" aria-label="Editar"><i data-lucide="pencil" class="w-4 h-4"></i></button><button class="btn alt" style="padding:8px" onclick="delImp('${x.id}')" aria-label="Eliminar"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`}).join(''):'<div class="card p-4 text-sm text-center" style="color:var(--mute)">No hay vencimientos cargados.</div>')}
+function impForm(id){const x=id?S.imp.find(z=>z.id===id):null,pd=x&&x.estado==='Pagado';
+openModal(`<div class="flex justify-between mb-3"><h2 class="font-bold text-lg">${x?'Editar':'Nuevo'} vencimiento</h2><button onclick="closeM()" aria-label="Cerrar"><i data-lucide="x"></i></button></div><input type="hidden" id="i_id" value="${x?x.id:''}"><label class="lb">Concepto</label><input id="i_t" list="il" class="inp mb-2" placeholder="Ej. ATER / Inmobiliario Rural" value="${esc(x?x.tipo:'')}"><datalist id="il"><option value="ATER / Inmobiliario Rural"><option value="Luz (CoopOnline)"><option value="Internet"></datalist><label class="lb">Período</label><input id="i_p" class="inp mb-2" placeholder="Ej. Cuota 6/2026" value="${esc(x?x.periodo:'')}"><div class="grid grid-cols-2 gap-2 mb-3"><div><label class="lb">Vencimiento</label><input id="i_v" type="date" class="inp" value="${x?x.venc:today()}"></div><div><label class="lb">Monto estimado ($)</label><input id="i_i" type="number" step="0.01" inputmode="decimal" class="inp" value="${x&&x.importe?x.importe:''}"${pd?' disabled':''}></div></div>${pd?'<p class="text-xs mb-3" style="color:var(--mute)">Ya está pagado: el monto se modifica desde el movimiento.</p>':''}<button class="btn w-full" onclick="saveImp()">Guardar</button>`)}
+function saveImp(){const t=$('#i_t').value.trim(),p=$('#i_p').value.trim(),v=$('#i_v').value,id=$('#i_id').value;if(!t||!p||!v)return toast('Completá concepto, período y vencimiento',1);
+const x=id?S.imp.find(z=>z.id===id):null;if(x){x.tipo=t;x.periodo=p;x.venc=v;if(x.estado!=='Pagado')x.importe=r2(parseFloat($('#i_i').value)||0)}else S.imp.push({id:uid(),tipo:t,periodo:p,venc:v,importe:r2(parseFloat($('#i_i').value)||0),estado:'Pendiente',quien:''});
+save();closeM();render();toast(x?'Vencimiento actualizado':'Vencimiento creado')}
+function delImp(id){ask('¿Eliminar este vencimiento?',()=>{S.imp=S.imp.filter(x=>x.id!==id);save();render();toast('Vencimiento eliminado')})}
+function payImp(id){const x=S.imp.find(z=>z.id===id);newMov({tipo:'gasto',concepto:x.tipo+' '+x.periodo,importe:x.importe||'',actividad:'mant',categoria:/ater|inmobiliario/i.test(x.tipo)?'Impuestos ATER':/luz|internet|coop/i.test(x.tipo)?'Luz e Internet':'Otros',impId:id,fecha:today()})}
+
+/* Arrendamiento */
+function arrPage(){const a=S.arr,v=r2((+a.kgha||0)*(+a.ha||0)*(parseFloat(a.precio)||0));
+const f=(l,k,t)=>`<div><label class="lb">${l}</label><input class="inp" type="${t||'text'}" step="any" value="${esc(a[k])}" onchange="setArr('${k}',this.value)"></div>`;
+const cob=srt(S.movs.filter(m=>m.tipo==='ingreso'&&m.actividad==='arr')).slice(0,5);
+return H('Arrendamiento')+`<div class="card p-3 mb-3"><div class="font-bold mb-1">Contrato activo</div><div class="text-xs mb-2" style="color:var(--mute)">Los cambios se guardan al salir de cada campo.</div><div class="grid grid-cols-2 gap-2">${f('Arrendatario','arrendatario')}${f('Lote','lote')}${f('Hectáreas','ha','number')}${f('Canon fijo ($/mes)','fijo','number')}${f('Variable (kg novillo/ha)','kgha','number')}</div></div>
+<div class="card p-3 mb-3"><div class="font-bold mb-2">Calculadora de canon variable</div><label class="lb">Precio del kg de novillo ($)</label><input class="inp mb-2" type="number" step="any" inputmode="decimal" value="${esc(a.precio)}" oninput="calcArr(this.value)" onchange="setArr('precio',this.value)"><div class="text-sm" style="color:var(--mute)">${a.kgha} kg × ${a.ha} ha × precio =</div><div id="vm" class="font-bold amt" style="color:var(--g);font-size:clamp(20px,7vw,26px)">${fmt(v)}</div>
+<div class="grid grid-cols-2 gap-2 mt-3"><button class="btn alt" onclick="cobro('fijo')">Registrar cobro fijo</button><button class="btn" onclick="cobro('var')">Registrar cobro variable</button></div><p class="text-xs mt-2" style="color:var(--mute)">Se abre la carga con el monto sugerido: nada queda como cobrado hasta que toques Guardar.</p></div>
+<div class="font-bold mb-2">Últimos cobros</div>${cob.length?cob.map(m=>row(m)).join(''):'<div class="card p-4 text-sm text-center" style="color:var(--mute)">Aún no se registraron cobros.</div>'}`}
+function setArr(k,v){S.arr[k]=['ha','fijo','kgha'].includes(k)?(parseFloat(v)||0):v;save();toast(k==='precio'?'Precio de referencia guardado':'Contrato guardado');if(k!=='precio')render()}
+function calcArr(v){S.arr.precio=v;$('#vm').textContent=fmt(r2((+S.arr.kgha||0)*(+S.arr.ha||0)*(parseFloat(v)||0)))}
+function cobro(t){const a=S.arr,v=t==='fijo'?a.fijo:r2(a.kgha*a.ha*(parseFloat(a.precio)||0));if(!(v>0))return toast('Ingresá el precio del kg para calcular el canon',1);
+const mes=new Date().toLocaleDateString('es-AR',{month:'long',year:'numeric'});newMov({tipo:'ingreso',concepto:`Arrendamiento ${a.arrendatario} - ${mes}${t==='fijo'?' (fijo)':' (variable)'}`,importe:v,actividad:'arr',categoria:'Arrendamiento'})}
+
+/* Datos, Excel y respaldos */
+function datosPage(){const kb=Math.round(JSON.stringify(S).length/1024);
+const b=(ic,t,f,c)=>`<button onclick="${f}" class="btn ${c||''} w-full mb-2"><i data-lucide="${ic}" class="w-4 h-4"></i>${t}</button>`;
+return H('Datos, Excel y respaldos')+offCard()+`<div class="card p-3 mb-3 text-sm">${S.movs.length} movimientos · ${S.imp.length} vencimientos · ~${kb} KB guardados en este dispositivo (IndexedDB)</div>`+b('message-circle','Compartir resumen por WhatsApp','shareWA()')+b('file-spreadsheet','Exportar a Excel (.xlsx)','exportX()')+b('upload','Importar desde Excel (.xlsx/.csv)',"$('#fx').click()")+b('download','Descargar Copia de Seguridad (.json)','backup()')+b('history','Restaurar Copia (.json)',"$('#fj').click()")+b('flask-conical','Cargar datos de ejemplo de Don Antonio','sample()','alt')+b('trash-2','Vaciar datos de prueba',"ask('¿Borrar solo los datos de ejemplo?',clearDemo)",'alt')+`<input id="fx" type="file" hidden accept=".xlsx,.xls,.csv" onchange="importX(this)"><input id="fj" type="file" hidden accept=".json" onchange="restore(this)"><p class="text-xs mt-2" style="color:var(--mute)">La copia .json incluye fotos y PDFs: guardala en Google Drive para compartirla con la familia. Las descargas funcionan al abrir el archivo HTML descargado en el celular o la computadora.</p>`}
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const TL={gasto:'Gasto',ingreso:'Ingreso',reintegro:'Reintegro'};
+function exportX(){try{const wb=XLSX.utils.book_new(),sd=saldos();
+const mv=srt(S.movs).map(m=>{const s=m.tipo==='reintegro'?{P:'',M:'',D:''}:split(m.importe,m);return{Fecha:m.fecha,Tipo:TL[m.tipo],Concepto:m.concepto,Importe:m.importe,Actividad:ACT[m.actividad]||'',Categoría:m.categoria,'Quién pagó / recibió / transfiere':NM[m.quien]||'','Recibe (reintegro)':NM[m.para]||'',División:m.division==='iguales'?'3 partes iguales':m.division==='uno'?'100% '+NM[m.uno]:'Personalizado',Patricia:s.P,Marisol:s.M,Daniel:s.D,Proveedor:m.proveedor||'','Medio de pago':m.medio||'',Estado:m.estado||'',Observaciones:m.obs||'',Comprobante:m.adj?m.adj.name:''}});
+const cu=ID.map(i=>({Integrante:NM[i],'Total pagado':sd[i].pago,'Le correspondía pagar':sd[i].corr,'Reintegros enviados':r2(sd[i].env),'Reintegros recibidos':r2(sd[i].rec),'Ingresos cobrados':r2(sd[i].cobr),'Parte de ingresos':r2(sd[i].ing),Saldo:sd[i].saldo}));
+const im=S.imp.map(x=>({Impuesto:x.tipo,Período:x.periodo,Vencimiento:x.venc,Importe:x.importe,Estado:impEst(x),Pagó:NM[x.quien]||''}));
+[['Movimientos',mv],['Cuentas Familiares',cu],['Impuestos',im]].forEach(([n,d])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{}]),n));
+XLSX.writeFile(wb,'don-antonio-'+today()+'.xlsx');toast('Excel exportado')}catch(e){toast('No se pudo exportar',1)}}
+function pnum(v){if(typeof v==='number')return r2(v);let s=String(v).replace(/[^\d.,-]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return r2(parseFloat(s)||0)}
+function pdate(v){if(v instanceof Date)return new Date(v.getTime()+12*36e5).toISOString().slice(0,10);const s=String(v).trim(),m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);if(m)return(m[3].length===2?'20'+m[3]:m[3])+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):today()}
+function who(v){const n=norm(v);return n.includes('pat')?'P':n.includes('mari')?'M':n.includes('dan')?'D':''}
+function mapRow(r){const get=(...s)=>{for(const k in r){const n=norm(k);if(s.some(x=>n===x||n.startsWith(x)))return r[k]}return''};
+const imp=pnum(get('importe','monto','total','valor','amount'));if(!(imp>0))return null;
+const con=String(get('concepto','detalle','descripcion','description')||'Importado').trim(),tn=norm(get('tipo')),cat=String(get('categoria','rubro')||'Otros').trim()||'Otros';
+const tipo=tn.includes('ingr')?'ingreso':(tn.includes('reint')||tn.includes('transf')||(!tn&&norm(con).includes('reintegro')))?'reintegro':'gasto';
+const an=norm(get('actividad')+cat);const actividad=/pecan|recup|produc|plantas|riego|plagas|labranza|agronomo/.test(an)?'pecan':/mant|impuesto|fijo|luz|internet|ater/.test(an)?'mant':/arr|alquiler/.test(an)?'arr':'pecan';
+let q=who(get('quien','pagopor','pagadopor','pago','integrante','socio')),sq=0;if(!q){q='P';sq=1}
+let para=who(get('para','destino','recibe'));if(tipo==='reintegro'&&(!para||para===q))para=ID.find(i=>i!==q);
+if(!S.cats.includes(cat))S.cats.push(cat);
+return{id:uid(),ts:Date.now(),tipo,fecha:pdate(get('fecha','date')),concepto:con,importe:imp,actividad:tipo==='reintegro'?'':actividad,categoria:tipo==='reintegro'?'Reintegro':cat,quien:q,para:tipo==='reintegro'?para:'',division:'iguales',uno:'P',pct:{P:33.33,M:33.33,D:33.34},proveedor:String(get('proveedor')||''),medio:String(get('medio')||'Transferencia'),estado:norm(get('estado')).startsWith('pend')?'Pendiente':'Pagado',obs:String(get('observ','nota')||''),adj:null,sq}}
+function importX(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array',cellDates:true}),ws=wb.Sheets[wb.SheetNames.includes('Movimientos')?'Movimientos':wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{defval:''});let n=0,sq=0;
+rows.forEach(x=>{const m=mapRow(x);if(m){if(m.sq)sq++;delete m.sq;S.movs.push(m);n++}});save();render();toast(n+' movimientos importados'+(sq?` (${sq} sin integrante: se asignaron a Patricia, revisalos)`:''),!n)}catch(x){toast('No se pudo leer el archivo',1)}inp.value=''};r.readAsArrayBuffer(f)}
+function backup(){dl('don-antonio-respaldo-'+today()+'.json',new Blob([JSON.stringify({app:'don-antonio',v:1,fecha:new Date().toISOString(),...S})],{type:'application/json'}));toast('Copia generada')}
+function restore(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const j=JSON.parse(e.target.result);if(!Array.isArray(j.movs))throw 0;ask('Esto reemplaza todos los datos actuales por la copia. ¿Continuar?',()=>{S={...def(),movs:j.movs,imp:j.imp||[],arr:{...def().arr,...(j.arr||{})},cats:j.cats||[...CATS]};save();render();toast('Copia restaurada')})}catch(x){toast('Archivo de copia inválido',1)}inp.value=''};r.readAsText(f)}
+function clearDemo(){S.movs=S.movs.filter(m=>!m.demo);S.imp=S.imp.filter(x=>!x.demo);save();render();toast('Datos de prueba eliminados')}
+function sample(){S.movs=S.movs.filter(m=>!m.demo);S.imp=S.imp.filter(x=>!x.demo);
+const D=o=>({id:uid(),ts:Date.now(),demo:1,division:'iguales',pct:{P:33.33,M:33.33,D:33.34},uno:'P',estado:'Pagado',medio:'Transferencia',proveedor:'',obs:'',adj:null,para:'',...o});
+const luz=D({tipo:'gasto',fecha:'2026-11-04',concepto:'Factura luz CoopOnline',importe:38450,actividad:'mant',categoria:'Luz e Internet',quien:'D',proveedor:'CoopOnline'});
+S.movs.push(D({tipo:'gasto',fecha:'2026-09-12',concepto:'Compra 101 pecanes (Desirable, Sumner, Oconee)',importe:1515000,actividad:'pecan',categoria:'Plantas y Vivero',quien:'P',proveedor:'Vivero'}),
+D({tipo:'gasto',fecha:'2026-10-05',concepto:'Viático Rodrigo riego',importe:85000,actividad:'pecan',categoria:'Agrónomo y Viáticos',quien:'P',medio:'Efectivo'}),
+D({tipo:'gasto',fecha:'2026-10-14',concepto:'Sistema de riego y flete',importe:311640,actividad:'pecan',categoria:'Riego e Infraestructura',quien:'P'}),
+D({tipo:'gasto',fecha:'2026-10-20',concepto:'Semillas alfalfa',importe:96500,actividad:'pecan',categoria:'Insumos y Control Plagas',quien:'D',medio:'MercadoPago'}),
+luz,D({tipo:'reintegro',fecha:'2026-11-10',concepto:'Reintegro tercio riego y flete',importe:103880,categoria:'Reintegro',actividad:'',quien:'M',para:'P'}),
+D({tipo:'ingreso',fecha:'2026-11-10',concepto:'Cobro arrendamiento Albornoz (fijo)',importe:500000,actividad:'arr',categoria:'Arrendamiento',quien:'M'}));
+S.imp.push({id:uid(),demo:1,tipo:'ATER / Inmobiliario Rural',periodo:'Cuota 6/2026',venc:'2026-12-15',importe:215000,estado:'Pendiente',quien:''},
+{id:uid(),demo:1,tipo:'Luz (CoopOnline)',periodo:'Oct-Nov 2026',venc:'2026-11-18',importe:38450,estado:'Pagado',quien:'D',movId:luz.id},
+{id:uid(),demo:1,tipo:'Internet',periodo:'Diciembre 2026',venc:'2026-12-12',importe:28000,estado:'Pendiente',quien:''});
+S.arr={...S.arr,arrendatario:'Albornoz',lote:'Fondo',ha:25,fijo:500000,kgha:5};save();render();toast('Datos de ejemplo cargados')}
+
+/* PWA: librerías en caché local (IndexedDB), manifest dinámico y service worker opcional */
+const LIBS=[['tw','https://cdn.tailwindcss.com/3.4.17'],['ch','https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'],['xl','https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'],['lu','https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js']];
+const ICON='<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#2f5d3a"/><path d="M256 96c-72 40-108 120-92 210 8 44 44 82 92 110 48-28 84-66 92-110 16-90-20-170-92-210z" fill="#8b5e3c"/><path d="M256 124c-38 40-50 108-38 186" stroke="#f6e7c8" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M338 150c42-10 80 4 102 36-42 14-86 10-102-36z" fill="#8fbf86"/></svg>';
+const SW="const C='don-antonio-v1';\nself.addEventListener('install',e=>self.skipWaiting());\nself.addEventListener('activate',e=>e.waitUntil(clients.claim()));\nself.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.open(C).then(c=>fetch(e.request).then(r=>{if(r.ok||r.type==='opaque')c.put(e.request,r.clone());return r}).catch(()=>c.match(e.request,{ignoreSearch:true}).then(m=>m||(e.request.mode==='navigate'?c.match('./'):Response.error())))))});";
+let offReady=false,ip=null;
+const kv=async(k,v)=>{const d=await idb();return new Promise((res,rej)=>{const s=d.transaction('kv',v===undefined?'readonly':'readwrite').objectStore('kv'),q=v===undefined?s.get(k):s.put(v,k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})};
+const inj=(src,txt)=>new Promise(res=>{const s=document.createElement('script');if(txt){s.textContent=txt;document.head.appendChild(s);res(1)}else{s.src=src;s.onload=()=>res(1);s.onerror=()=>res(0);document.head.appendChild(s)}});
+async function loadLibs(){await Promise.all(LIBS.map(async([k,u])=>{let t=null;try{t=await kv('lib:'+k)}catch(e){}
+if(!t){try{const r=await fetch(u);if(r.ok){t=await r.text();kv('lib:'+k,t).catch(()=>{})}}catch(e){}}
+if(t)await inj(u,t);else await inj(u)}))}
+async function chkOff(){try{offReady=(await Promise.all(LIBS.map(([k])=>kv('lib:'+k)))).every(Boolean)}catch(e){offReady=false}if(tab==='datos')render()}
+async function prepOff(){for(const[k,u]of LIBS){try{if(!await kv('lib:'+k)){const r=await fetch(u);if(!r.ok)throw 0;await kv('lib:'+k,await r.text())}}catch(e){}}await chkOff();toast(offReady?'Modo offline listo':'No se pudo guardar todo. Probá con conexión desde el archivo descargado',!offReady)}
+function pwa(){try{const L=(r,h)=>{const l=document.createElement('link');l.rel=r;l.href=h;document.head.appendChild(l)},img=new Image();
+img.onload=()=>{const png=n=>{const c=document.createElement('canvas');c.width=c.height=n;c.getContext('2d').drawImage(img,0,0,n,n);return c.toDataURL('image/png')},a=png(192),b=png(512);L('apple-touch-icon',png(180));L('icon',a);
+const mf={name:'Don Antonio - Gestión de Campo',short_name:'Don Antonio',start_url:location.href.split('#')[0],display:'standalone',orientation:'portrait',background_color:'#f6f0e1',theme_color:'#2f5d3a',lang:'es',icons:[{src:a,sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:b,sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+L('manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'})))};
+img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(ICON)}catch(e){}}
+function offCard(){const on=navigator.onLine;
+return `<div class="card p-3 mb-3"><div class="flex items-center gap-2 text-sm flex-wrap"><span style="width:10px;height:10px;border-radius:50%;background:${on?'#3a9a4a':'#c0392b'}"></span><b>${on?'Online':'Sin conexión'}</b><span class="bd" style="background:${offReady?'var(--g2)':'#f6d9d3'};color:${offReady?'var(--g)':'#b3392b'}">${offReady?'Modo offline listo':'Offline sin preparar'}</span></div>${offReady?'':'<p class="text-xs mt-2" style="color:var(--mute)">Con internet, tocá «Preparar modo offline» para guardar las librerías en este dispositivo.</p>'}<div class="grid gap-2 mt-3">${offReady?'':`<button class="btn" onclick="prepOff()"><i data-lucide="cloud-download" class="w-4 h-4"></i>Preparar modo offline</button>`}${ip?`<button class="btn alt" onclick="inst()"><i data-lucide="smartphone" class="w-4 h-4"></i>Instalar en la pantalla de inicio</button>`:''}</div>
+<details class="mt-3 text-xs" style="color:var(--mute)"><summary class="font-semibold cursor-pointer" style="color:var(--g)">Cómo instalarla</summary><ul class="mt-2 list-disc pl-4 space-y-1"><li><b>Android (Chrome):</b> menú ⋮ → «Instalar app» o «Agregar a pantalla de inicio».</li><li><b>iPhone (Safari):</b> Compartir → «Agregar a inicio».</li><li><b>Sin internet:</b> abrí la app una vez con conexión y esperá el cartel «Modo offline listo». Tus datos y fotos quedan en el dispositivo.</li><li><b>Instalación completa:</b> subí este HTML junto con sw.js a un sitio https (GitHub Pages, Netlify) y abrilo desde ahí.</li></ul><button class="btn alt w-full mt-2" onclick="dl('sw.js',new Blob([SW],{type:'text/javascript'}));toast('sw.js descargado')"><i data-lucide="file-code" class="w-4 h-4"></i>Descargar sw.js (opcional)</button></details></div>`}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(tab==='datos')render()});
+addEventListener('online',()=>{if(tab==='datos')render()});addEventListener('offline',()=>{if(tab==='datos')render()});
+function inst(){if(!ip)return;ip.prompt();ip=null;render()}
+
+/* Resumen para WhatsApp */
+function waText(){const sd=saldos(),sm=f=>r2(S.movs.filter(f).reduce((a,m)=>a+Number(m.importe),0));
+const inv=sm(m=>m.tipo==='gasto'&&m.actividad==='pecan'),fix=sm(m=>m.tipo==='gasto'&&m.actividad==='mant'),ing=sm(m=>m.tipo==='ingreso');
+const st=s=>s>.004?'✅ A favor '+fmt(s):s<-.004?'🔴 Debe reintegrar '+fmt(-s):'⚪ Al día';
+let t='*🌰 Don Antonio - Cuentas claras*\n_'+fd(today())+'_\n\n'+ID.map(i=>`*${NM[i]}*\nAportó: ${fmt(sd[i].pago)}\nLe correspondía: ${fmt(sd[i].corr)}\nSaldo: ${st(sd[i].saldo)}`).join('\n\n');
+const d=ID.filter(i=>sd[i].saldo<-.004).map(i=>[i,-sd[i].saldo]),c=ID.filter(i=>sd[i].saldo>.004).map(i=>[i,sd[i].saldo]),p=[];
+while(d.length&&c.length){const a=r2(Math.min(d[0][1],c[0][1]));p.push(`${NM[d[0][0]]} → ${NM[c[0][0]]}: ${fmt(a)}`);d[0][1]=r2(d[0][1]-a);c[0][1]=r2(c[0][1]-a);if(d[0][1]<=.004)d.shift();if(c[0][1]<=.004)c.shift()}
+if(p.length)t+='\n\n*Para saldar:*\n'+p.join('\n');
+return t+`\n\n*Campo:*\nInversión pecanes: ${fmt(inv)}\nFijos e impuestos: ${fmt(fix)}\nIngresos: ${fmt(ing)}\nBalance: ${fmt(r2(ing-inv-fix))}`}
+function shareWA(){openModal(`<div class="flex justify-between items-center mb-2"><h2 class="font-bold text-lg">Resumen para WhatsApp</h2><button onclick="closeM()" aria-label="Cerrar"><i data-lucide="x"></i></button></div><textarea id="wat" rows="12" class="inp mb-3" style="font-size:13px">${esc(waText())}</textarea><div class="grid grid-cols-2 gap-2"><button class="btn alt" onclick="copyWA()"><i data-lucide="copy" class="w-4 h-4"></i>Copiar</button><button class="btn" onclick="openWA()"><i data-lucide="send" class="w-4 h-4"></i>WhatsApp</button></div>`)}
+function copyWA(){const v=$('#wat').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Resumen copiado'),()=>{$('#wat').select();try{document.execCommand('copy');toast('Resumen copiado')}catch(e){toast('Seleccioná el texto y copialo',1)}})}
+function openWA(){const a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent($('#wat').value);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast('Abriendo WhatsApp…')}
+
+(async()=>{await loadLibs();if(!window.lucide)window.lucide={createIcons(){}};const d=await load();if(d&&Array.isArray(d.movs))S={...def(),...d};render();pwa();chkOff();if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+</script></body></html>
